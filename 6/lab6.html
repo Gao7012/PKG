@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lab 6 - Procedural 3D Part</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#101018;color:#c8d2e0;
+    font-family:Consolas,"Courier New",monospace;font-size:12px}
+  #app{display:flex;height:100vh}
+  #panel{width:340px;min-width:340px;height:100%;overflow-y:auto;padding:10px 12px;
+    background:#17171f;border-right:1px solid #2a2a3a}
+  #panel::-webkit-scrollbar{width:8px}
+  #panel::-webkit-scrollbar-thumb{background:#33334a;border-radius:4px}
+  h1{font-size:13px;color:#7fd0ff;margin-bottom:8px;letter-spacing:1px}
+  h2{font-size:11px;color:#8899bb;margin:10px 0 5px;border-bottom:1px solid #2a2a3a;
+    padding-bottom:3px;letter-spacing:1px}
+  .row{display:flex;gap:6px;align-items:center;margin-bottom:5px}
+  .row label{width:58px;color:#7a8aa8;flex:none;font-size:11px}
+  input[type=number],input[type=text]{background:#0e0e16;border:1px solid #33334a;
+    color:#c8d2e0;padding:3px 5px;width:100%;font-family:inherit;font-size:11px}
+  input[type=range]{width:100%;height:16px;accent-color:#4a9eff;background:transparent}
+  button{background:#2a3a55;border:1px solid #3f5a80;color:#b8d4f0;padding:4px 10px;
+    cursor:pointer;font-family:inherit;font-size:11px;width:100%;margin-top:4px}
+  button:hover{background:#3a5075}
+  button:active{background:#203050}
+  .val{width:46px;text-align:right;color:#7fd0ff;flex:none;font-size:11px}
+  #info{background:#0e0e16;border:1px solid #2a2a3a;padding:6px 8px;line-height:1.6;font-size:11px}
+  #info span{color:#7fd0ff}
+  #ok{color:#5f5}
+  #bad{color:#f66}
+  #mat{background:#0e0e16;border:1px solid #2a2a3a;padding:6px;font-size:10px;
+    line-height:1.45;white-space:pre;color:#9fc0e0;letter-spacing:0.5px}
+  #views{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;
+    gap:2px;background:#2a2a3a}
+  .vp{position:relative;overflow:hidden;background:#101018}
+  .vp canvas{display:block;width:100%;height:100%;cursor:crosshair}
+  .vp .lbl{position:absolute;left:8px;top:6px;color:#6688aa;font-size:11px;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="panel">
+    <h1>PROCEDURAL 3D PART</h1>
+    <div class="row"><label>Seed</label><input type="number" id="seed" value="42"><button id="gen-btn" style="width:auto;margin:0">GEN</button></div>
+    <button id="reset-btn">RESET TRANSFORMS</button>
+    
+    <h2>TRANSFORMS</h2>
+    <div class="row"><label>TX</label><input type="range" id="tx" min="-100" max="100" value="0"><span class="val" id="tx-v">0</span></div>
+    <div class="row"><label>TY</label><input type="range" id="ty" min="-100" max="100" value="0"><span class="val" id="ty-v">0</span></div>
+    <div class="row"><label>TZ</label><input type="range" id="tz" min="-100" max="100" value="0"><span class="val" id="tz-v">0</span></div>
+    <div class="row"><label>SX</label><input type="range" id="sx" min="-2" max="2" step="0.1" value="1"><span class="val" id="sx-v">1</span></div>
+    <div class="row"><label>SY</label><input type="range" id="sy" min="-2" max="2" step="0.1" value="1"><span class="val" id="sy-v">1</span></div>
+    <div class="row"><label>SZ</label><input type="range" id="sz" min="-2" max="2" step="0.1" value="1"><span class="val" id="sz-v">1</span></div>
+
+    <h2>ARBITRARY AXIS ROTATION</h2>
+    <div class="row"><label>P1(x,y,z)</label><input type="number" id="p1x" value="0"><input type="number" id="p1y" value="0"><input type="number" id="p1z" value="0"></div>
+    <div class="row"><label>P2(x,y,z)</label><input type="number" id="p2x" value="0"><input type="number" id="p2y" value="0"><input type="number" id="p2z" value="1"></div>
+    <div class="row"><label>Angle</label><input type="range" id="rot-angle" min="-180" max="180" value="0"><span class="val" id="rot-angle-v">0</span></div>
+
+    <h2>LIGHT</h2>
+    <div class="row"><label>LX</label><input type="range" id="lx" min="-300" max="300" value="100"><span class="val" id="lx-v">100</span></div>
+    <div class="row"><label>LY</label><input type="range" id="ly" min="-300" max="300" value="100"><span class="val" id="ly-v">100</span></div>
+    <div class="row"><label>LZ</label><input type="range" id="lz" min="-300" max="300" value="200"><span class="val" id="lz-v">200</span></div>
+
+    <h2>MODEL MATRIX</h2>
+    <div id="mat"></div>
+
+    <h2>TOPOLOGY</h2>
+    <div id="info"></div>
+  </div>
+  <div id="views">
+    <div class="vp" id="vp-oxy"><canvas id="c-oxy"></canvas><div class="lbl">Oxy (Top)</div></div>
+    <div class="vp" id="vp-oxz"><canvas id="c-oxz"></canvas><div class="lbl">Oxz (Front)</div></div>
+    <div class="vp" id="vp-oyz"><canvas id="c-oyz"></canvas><div class="lbl">Oyz (Side)</div></div>
+    <div class="vp" id="vp-persp"><canvas id="c-persp"></canvas><div class="lbl">Perspective</div></div>
+  </div>
+</div>
+
+<script>
+// ================= MATH =================
+const M4 = {
+  ident: () => [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1],
+  mul: (a,b) => {
+    let o = new Array(16).fill(0);
+    for(let i=0;i<4;i++) for(let j=0;j<4;j++) for(let k=0;k<4;k++)
+      o[i*4+j] += a[i*4+k] * b[k*4+j];
+    return o;
+  },
+  translate: (x,y,z) => [1,0,0,x, 0,1,0,y, 0,0,1,z, 0,0,0,1],
+  scale: (x,y,z) => [x,0,0,0, 0,y,0,0, 0,0,z,0, 0,0,0,1],
+  rotX: (a) => { let c=Math.cos(a), s=Math.sin(a); return [1,0,0,0, 0,c,-s,0, 0,s,c,0, 0,0,0,1]; },
+  rotY: (a) => { let c=Math.cos(a), s=Math.sin(a); return [c,0,s,0, 0,1,0,0, -s,0,c,0, 0,0,0,1]; },
+  rotZ: (a) => { let c=Math.cos(a), s=Math.sin(a); return [c,-s,0,0, s,c,0,0, 0,0,1,0, 0,0,0,1]; },
+  rotAxis: (p1, p2, angle) => {
+    let dx=p2.x-p1.x, dy=p2.y-p1.y, dz=p2.z-p1.z;
+    let len = Math.sqrt(dx*dx+dy*dy+dz*dz);
+    if(len < 1e-6) return M4.ident();
+    dx/=len; dy/=len; dz/=len;
+    let c=Math.cos(angle), s=Math.sin(angle), t=1-c;
+    let r = [
+      t*dx*dx+c,    t*dx*dy-s*dz, t*dx*dz+s*dy, 0,
+      t*dx*dy+s*dz, t*dy*dy+c,    t*dy*dz-s*dx, 0,
+      t*dx*dz-s*dy, t*dy*dz+s*dx, t*dz*dz+c,    0,
+      0,0,0,1
+    ];
+    return M4.mul(M4.translate(p1.x,p1.y,p1.z), M4.mul(r, M4.translate(-p1.x,-p1.y,-p1.z)));
+  },
+  lookAt: (eye, target, up) => {
+    let z = {x: eye.x-target.x, y: eye.y-target.y, z: eye.z-target.z};
+    let zl = Math.sqrt(z.x*z.x+z.y*z.y+z.z*z.z); if(zl>0){z.x/=zl; z.y/=zl; z.z/=zl;}
+    let x = {x: up.y*z.z-up.z*z.y, y: up.z*z.x-up.x*z.z, z: up.x*z.y-up.y*z.x};
+    let xl = Math.sqrt(x.x*x.x+x.y*x.y+x.z*x.z); if(xl>0){x.x/=xl; x.y/=xl; x.z/=xl;}
+    let y = {x: z.y*x.z-z.z*x.y, y: z.z*x.x-z.x*x.z, z: z.x*x.y-z.y*x.x};
+    return [
+      x.x, x.y, x.z, -(x.x*eye.x+x.y*eye.y+x.z*eye.z),
+      y.x, y.y, y.z, -(y.x*eye.x+y.y*eye.y+y.z*eye.z),
+      z.x, z.y, z.z, -(z.x*eye.x+z.y*eye.y+z.z*eye.z),
+      0,0,0,1
+    ];
+  },
+  perspective: (fov, aspect, near, far) => {
+    let f = 1/Math.tan(fov/2);
+    return [f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)/(near-far),(2*far*near)/(near-far), 0,0,-1,0];
+  },
+  transform: (m, v) => {
+    let x=v.x, y=v.y, z=v.z, w=1;
+    return {
+      x: m[0]*x+m[1]*y+m[2]*z+m[3]*w,
+      y: m[4]*x+m[5]*y+m[6]*z+m[7]*w,
+      z: m[8]*x+m[9]*y+m[10]*z+m[11]*w,
+      w: m[12]*x+m[13]*y+m[14]*z+m[15]*w
+    };
+  },
+  det3: (m) => m[0]*(m[5]*m[10]-m[6]*m[9]) - m[1]*(m[4]*m[10]-m[6]*m[8]) + m[2]*(m[4]*m[9]-m[5]*m[8])
+};
+
+// ================= PRNG =================
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+}
+
+// ================= GEOMETRY =================
+let vertices = [];
+let triangles = [];
+let edges = new Set();
+let stats = { V:0, E:0, F:0, euler:0, cm:{x:0,y:0,z:0}, area:0 };
+
+function earClip(outer, inner, isBackFace) {
+  let nOut = outer.length, nIn = inner.length;
+  let maxOutIdx = 0, maxInIdx = 0;
+  for(let i=1; i<nOut; i++) if(outer[i].x > outer[maxOutIdx].x) maxOutIdx = i;
+  for(let i=1; i<nIn; i++) if(inner[i].x > inner[maxInIdx].x) maxInIdx = i;
+  let innerCw = [...inner].reverse();
+  let maxInCwIdx = 0;
+  for(let i=1; i<nIn; i++) if(innerCw[i].x > innerCw[maxInCwIdx].x) maxInCwIdx = i;
+  
+  let poly = [], map = [];
+  for(let i=0; i<nOut; i++) { let idx = (maxOutIdx+i)%nOut; poly.push(outer[idx]); map.push(idx); }
+  for(let i=0; i<nIn; i++) { let idx = (maxInCwIdx+i)%nIn; poly.push(innerCw[idx]); map.push(nOut+idx); }
+
+  let idxs = poly.map((_,i)=>i);
+  let res = [];
+  let guard = 0;
+  while(idxs.length > 3 && guard++ < 1000) {
+    let found = false;
+    for(let i=0; i<idxs.length; i++) {
+      let i0=idxs[(i-1+idxs.length)%idxs.length], i1=idxs[i], i2=idxs[(i+1)%idxs.length];
+      let p0=poly[i0], p1=poly[i1], p2=poly[i2];
+      if((p1.x-p0.x)*(p2.y-p1.y) - (p1.y-p0.y)*(p2.x-p1.x) <= 0) continue;
+      let hasPt = false;
+      for(let j=0; j<idxs.length; j++) {
+        let idx = idxs[j]; if(idx===i0||idx===i1||idx===i2) continue;
+        let p = poly[idx];
+        let d1=(p.x-p1.x)*(p0.y-p1.y)-(p0.x-p1.x)*(p.y-p1.y);
+        let d2=(p.x-p2.x)*(p1.y-p2.y)-(p1.x-p2.x)*(p.y-p2.y);
+        let d3=(p.x-p0.x)*(p2.y-p0.y)-(p2.x-p0.x)*(p.y-p0.y);
+        if(!((d1<0||d2<0||d3<0)&&(d1>0||d2>0||d3>0))) { hasPt = true; break; }
+      }
+      if(!hasPt) {
+        res.push([map[i0], map[i1], map[i2]]);
+        idxs.splice(i,1); found = true; break;
+      }
+    }
+    if(!found) break;
+  }
+  if(idxs.length >= 3) for(let i=1; i<idxs.length-1; i++) res.push([map[idxs[0]], map[idxs[i]], map[idxs[i+1]]]);
+  
+  if(isBackFace) return res.map(t => [t[0], t[2], t[1]]);
+  return res;
+}
+
+function generate(seed) {
+  let rnd = mulberry32(seed);
+  let N = [5,6,7,8][Math.floor(rnd()*4)];
+  let M = [3,4,5,6][Math.floor(rnd()*4)];
+  let R_out = 100, R_in = 55 + rnd()*20;
+  let r_hole = (0.2 + rnd()*0.3) * R_in;
+  let dx = (rnd()-0.5)*20, dy = (rnd()-0.5)*20;
+  let H = 40 + rnd()*40;
+  let twist = (15 + rnd()*30) * Math.PI/180;
+  let k_taper = 0.75 + rnd()*0.2;
+
+  let outFront = [], inFront = [];
+  for(let i=0; i<2*N; i++) {
+    let r = (i%2===0) ? R_out : R_in;
+    let a = (i/(2*N))*Math.PI*2;
+    outFront.push({x: Math.cos(a)*r, y: Math.sin(a)*r, z:0});
+  }
+  for(let i=0; i<M; i++) {
+    let a = (i/M)*Math.PI*2;
+    inFront.push({x: Math.cos(a)*r_hole+dx, y: Math.sin(a)*r_hole+dy, z:0});
+  }
+
+  let outBack = outFront.map(p => {
+    let x = p.x*k_taper, y = p.y*k_taper;
+    return {x: x*Math.cos(twist)-y*Math.sin(twist), y: x*Math.sin(twist)+y*Math.cos(twist), z:H};
+  });
+  let inBack = inFront.map(p => {
+    let x = (p.x-dx)*k_taper, y = (p.y-dy)*k_taper;
+    return {x: x*Math.cos(twist)-y*Math.sin(twist)+dx, y: x*Math.sin(twist)+y*Math.cos(twist)+dy, z:H};
+  });
+
+  vertices = [...outFront, ...inFront, ...outBack, ...inBack];
+  triangles = [];
+  let nOut = 2*N, nIn = M;
+
+  for(let i=0; i<nOut; i++) {
+    let next = (i+1)%nOut;
+    triangles.push([i, next, next+nOut+nIn]);
+    triangles.push([i, next+nOut+nIn, i+nOut+nIn]);
+  }
+  for(let i=0; i<nIn; i++) {
+    let next = (i+1)%nIn;
+    triangles.push([nOut+i, nOut+next+nOut+nIn, nOut+next]);
+    triangles.push([nOut+i, nOut+i+nOut+nIn, nOut+next+nOut+nIn]);
+  }
+  let frontTris = earClip(outFront, inFront, false);
+  let backTris = earClip(outBack, inBack, true);
+  frontTris.forEach(t => triangles.push(t));
+  backTris.forEach(t => triangles.push([t[0]+nOut+nIn, t[1]+nOut+nIn, t[2]+nOut+nIn]));
+
+  edges.clear();
+  let area = 0;
+  for(let t of triangles) {
+    let v0=vertices[t[0]], v1=vertices[t[1]], v2=vertices[t[2]];
+    let e1x=v1.x-v0.x, e1y=v1.y-v0.y, e1z=v1.z-v0.z;
+    let e2x=v2.x-v0.x, e2y=v2.y-v0.y, e2z=v2.z-v0.z;
+    let cx=e1y*e2z-e1z*e2y, cy=e1z*e2x-e1x*e2z, cz=e1x*e2y-e1y*e2x;
+    area += 0.5*Math.sqrt(cx*cx+cy*cy+cz*cz);
+    
+    [t[0],t[1],t[2]].forEach((_,i) => {
+      let a=t[i], b=t[(i+1)%3];
+      edges.add(Math.min(a,b)+"_"+Math.max(a,b));
+    });
+  }
+
+  stats.V = vertices.length;
+  stats.E = edges.size;
+  stats.F = triangles.length;
+  stats.euler = stats.V - stats.E + stats.F;
+  stats.area = area;
+  stats.cm = {x:0,y:0,z:0};
+  for(let v of vertices) { stats.cm.x+=v.x; stats.cm.y+=v.y; stats.cm.z+=v.z; }
+  stats.cm.x /= stats.V; stats.cm.y /= stats.V; stats.cm.z /= stats.V;
+
+  document.getElementById('info').innerHTML = 
+    `V: <span>${stats.V}</span> | E: <span>${stats.E}</span> | F: <span>${stats.F}</span><br>` +
+    `Euler (V-E+F): <span id="${stats.euler===0?'ok':'bad'}">${stats.euler}</span><br>` +
+    `Centroid: <span>(${stats.cm.x.toFixed(1)}, ${stats.cm.y.toFixed(1)}, ${stats.cm.z.toFixed(1)})</span><br>` +
+    `Area: <span>${stats.area.toFixed(1)}</span>`;
+}
+
+// ================= RENDER =================
+let canvas = [];
+let ctxs = [];
+let zBufs = [];
+let widths = [];
+let heights = [];
+
+function initCanvases() {
+  const ids = ['c-oxy', 'c-oxz', 'c-oyz', 'c-persp'];
+  ids.forEach((id, i) => {
+    let c = document.getElementById(id);
+    canvas[i] = c;
+    ctxs[i] = c.getContext('2d');
+    let rect = c.parentElement.getBoundingClientRect();
+    c.width = rect.width;
+    c.height = rect.height;
+    widths[i] = c.width;
+    heights[i] = c.height;
+    zBufs[i] = new Float32Array(widths[i] * heights[i]);
+  });
+}
+
+let camTheta = 45 * Math.PI/180, camPhi = 60 * Math.PI/180, camRadius = 350;
+
+function render() {
+  let matTx = parseFloat(document.getElementById('tx').value);
+  let matTy = parseFloat(document.getElementById('ty').value);
+  let matTz = parseFloat(document.getElementById('tz').value);
+  let matSx = parseFloat(document.getElementById('sx').value);
+  let matSy = parseFloat(document.getElementById('sy').value);
+  let matSz = parseFloat(document.getElementById('sz').value);
+  
+  let p1 = {x:+document.getElementById('p1x').value, y:+document.getElementById('p1y').value, z:+document.getElementById('p1z').value};
+  let p2 = {x:+document.getElementById('p2x').value, y:+document.getElementById('p2y').value, z:+document.getElementById('p2z').value};
+  let angle = +document.getElementById('rot-angle').value * Math.PI/180;
+
+  let M = M4.ident();
+  M = M4.mul(M4.translate(matTx, matTy, matTz), M);
+  M = M4.mul(M4.scale(matSx, matSy, matSz), M);
+  M = M4.mul(M4.rotAxis(p1, p2, angle), M);
+  
+  let d = M4.det3(M);
+  let flipNormals = d < 0;
+
+  let matStr = "";
+  for(let i=0; i<4; i++) {
+    matStr += `[${M[i*4].toFixed(2).padStart(6)}, ${M[i*4+1].toFixed(2).padStart(6)}, ${M[i*4+2].toFixed(2).padStart(6)}, ${M[i*4+3].toFixed(2).padStart(6)}]\n`;
+  }
+  document.getElementById('mat').textContent = matStr;
+
+  let lightPos = {x: +document.getElementById('lx').value, y: +document.getElementById('ly').value, z: +document.getElementById('lz').value};
+  let views = [
+    { eye: {x:0,y:0,z:200}, target:{x:0,y:0,z:0}, up:{x:0,y:1,z:0}, proj:'ortho' },
+    { eye: {x:0,y:200,z:0}, target:{x:0,y:0,z:0}, up:{x:0,y:0,z:1}, proj:'ortho' },
+    { eye: {x:200,y:0,z:0}, target:{x:0,y:0,z:0}, up:{x:0,y:1,z:0}, proj:'ortho' },
+    { eye: {x:camRadius*Math.sin(camPhi)*Math.cos(camTheta), y:camRadius*Math.sin(camPhi)*Math.sin(camTheta), z:camRadius*Math.cos(camPhi)}, 
+      target:{x:0,y:0,z:0}, up:{x:0,y:0,z:1}, proj:'persp' }
+  ];
+
+  for(let vi=0; vi<4; vi++) {
+    let v = views[vi];
+    let W = widths[vi], H = heights[vi];
+    let ctx = ctxs[vi];
+    let zbuf = zBufs[vi];
+    ctx.fillStyle = '#101018';
+    ctx.fillRect(0,0,W,H);
+    zbuf.fill(Infinity);
+
+    let V = M4.lookAt(v.eye, v.target, v.up);
+    let P = v.proj === 'ortho' ? [1/200,0,0,0, 0,1/200,0,0, 0,0,1/1000,0, 0,0,0,1] : M4.perspective(60*Math.PI/180, W/H, 1, 2000);
+    let VP = M4.mul(P, V);
+    
+    // Light in view space
+    let lView = M4.transform(V, lightPos);
+
+    for(let tri of triangles) {
+      let v0 = M4.transform(M, vertices[tri[0]]);
+      let v1 = M4.transform(M, vertices[tri[1]]);
+      let v2 = M4.transform(M, vertices[tri[2]]);
+
+      let e1x = v1.x-v0.x, e1y = v1.y-v0.y, e1z = v1.z-v0.z;
+      let e2x = v2.x-v0.x, e2y = v2.y-v0.y, e2z = v2.z-v0.z;
+      let nx = e1y*e2z - e1z*e2y, ny = e1z*e2x - e1x*e2z, nz = e1x*e2y - e1y*e2x;
+      let nl = Math.sqrt(nx*nx+ny*ny+nz*nz);
+      if(nl < 1e-6) continue;
+      nx/=nl; ny/=nl; nz/=nl;
+      if(flipNormals) { nx=-nx; ny=-ny; nz=-nz; }
+
+      let pv0 = M4.transform(V, v0);
+      let pv1 = M4.transform(V, v1);
+      let pv2 = M4.transform(V, v2);
+      
+      let cx = (pv0.x+pv1.x+pv2.x)/3, cy = (pv0.y+pv1.y+pv2.y)/3, cz = (pv0.z+pv1.z+pv2.z)/3;
+      
+      if(v.proj === 'persp' && cz > -1) continue;
+      
+      let viewDir = {x: -cx, y: -cy, z: -cz};
+      if(viewDir.x*nx + viewDir.y*ny + viewDir.z*nz <= 0) continue;
+
+      let Lx = lView.x - cx, Ly = lView.y - cy, Lz = lView.z - cz;
+      let Ll = Math.sqrt(Lx*Lx+Ly*Ly+Lz*Lz);
+      if(Ll > 0) { Lx/=Ll; Ly/=Ll; Lz/=Ll; }
+      let diff = Math.max(0, nx*Lx + ny*Ly + nz*Lz);
+      let brightness = 0.3 + 0.7*diff;
+      let color = `rgb(${Math.floor(80*brightness)},${Math.floor(140*brightness)},${Math.floor(220*brightness)})`;
+
+      let c0 = M4.transform(VP, v0);
+      let c1 = M4.transform(VP, v1);
+      let c2 = M4.transform(VP, v2);
+
+      if(c0.w <= 0 || c1.w <= 0 || c2.w <= 0) continue;
+
+      let s0 = {x: (c0.x/c0.w*0.5+0.5)*W, y: (1-(c0.y/c0.w*0.5+0.5))*H, z: c0.z/c0.w};
+      let s1 = {x: (c1.x/c1.w*0.5+0.5)*W, y: (1-(c1.y/c1.w*0.5+0.5))*H, z: c1.z/c1.w};
+      let s2 = {x: (c2.x/c2.w*0.5+0.5)*W, y: (1-(c2.y/c2.w*0.5+0.5))*H, z: c2.z/c2.w};
+
+      let minX = Math.max(0, Math.floor(Math.min(s0.x, s1.x, s2.x)));
+      let maxX = Math.min(W-1, Math.ceil(Math.max(s0.x, s1.x, s2.x)));
+      let minY = Math.max(0, Math.floor(Math.min(s0.y, s1.y, s2.y)));
+      let maxY = Math.min(H-1, Math.ceil(Math.max(s0.y, s1.y, s2.y)));
+      
+      let area = (s1.x-s0.x)*(s2.y-s0.y) - (s1.y-s0.y)*(s2.x-s0.x);
+      if(Math.abs(area) < 1e-6) continue;
+      
+      for(let y=minY; y<=maxY; y++) {
+        for(let x=minX; x<=maxX; x++) {
+          let w0 = ((s1.x-x)*(s2.y-y) - (s1.y-y)*(s2.x-x)) / area;
+          let w1 = ((s2.x-x)*(s0.y-y) - (s2.y-y)*(s0.x-x)) / area;
+          let w2 = 1 - w0 - w1;
+          if(w0 >= 0 && w1 >= 0 && w2 >= 0) {
+            let z = w0*s0.z + w1*s1.z + w2*s2.z;
+            let idx = y*W + x;
+            if(z < zbuf[idx]) {
+              zbuf[idx] = z;
+              ctx.fillStyle = color;
+              ctx.fillRect(x, y, 1, 1);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+// ================= UI BINDINGS =================
+function bindUI() {
+  let updateFns = ['tx','ty','tz','sx','sy','sz','rot-angle','lx','ly','lz'];
+  updateFns.forEach(id => {
+    let el = document.getElementById(id);
+    let v = document.getElementById(id+'-v');
+    el.addEventListener('input', () => {
+      if(v) v.textContent = (+el.value).toFixed(1).replace('.0','');
+      render();
+    });
+  });
+  ['p1x','p1y','p1z','p2x','p2y','p2z'].forEach(id => {
+    document.getElementById(id).addEventListener('input', render);
+  });
+
+  document.getElementById('reset-btn').addEventListener('click', () => {
+    ['tx','ty','tz','rot-angle'].forEach(id => { document.getElementById(id).value = 0; document.getElementById(id+'-v').textContent = '0'; });
+    ['sx','sy','sz'].forEach(id => { document.getElementById(id).value = 1; document.getElementById(id+'-v').textContent = '1'; });
+    document.getElementById('p1x').value = 0; document.getElementById('p1y').value = 0; document.getElementById('p1z').value = 0;
+    document.getElementById('p2x').value = 0; document.getElementById('p2y').value = 0; document.getElementById('p2z').value = 1;
+    render();
+  });
+
+  document.getElementById('gen-btn').addEventListener('click', () => {
+    generate(+document.getElementById('seed').value);
+    render();
+  });
+
+  // Mouse orbit for perspective
+  let isDragging = false, lastX = 0, lastY = 0;
+  let pc = canvas[3];
+  pc.addEventListener('mousedown', e => { isDragging = true; lastX = e.clientX; lastY = e.clientY; });
+  window.addEventListener('mouseup', () => isDragging = false);
+  window.addEventListener('mousemove', e => {
+    if(!isDragging) return;
+    camTheta -= (e.clientX - lastX) * 0.01;
+    camPhi = Math.max(0.1, Math.min(Math.PI-0.1, camPhi - (e.clientY - lastY) * 0.01));
+    lastX = e.clientX; lastY = e.clientY;
+    render();
+  });
+  pc.addEventListener('wheel', e => {
+    e.preventDefault();
+    camRadius = Math.max(100, Math.min(1000, camRadius + e.deltaY * 0.5));
+    render();
+  }, {passive: false});
+}
+
+// Init
+window.onload = () => {
+  initCanvases();
+  bindUI();
+  generate(42);
+  render();
+  window.addEventListener('resize', () => { initCanvases(); render(); });
+};
+</script>
+</body>
+</html>
